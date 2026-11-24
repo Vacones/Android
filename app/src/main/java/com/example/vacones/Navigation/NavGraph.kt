@@ -1,0 +1,82 @@
+package com.example.vacones.Navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.vacones.Navigation.components.VaconesBottomBar
+import com.example.vacones.presentation.viewmodel.AuthViewModel
+import com.example.vacones.ui.theme.Forest
+import com.example.vacones.views.login.LoginScreen
+import com.example.vacones.views.tabs.TabPlaceholderScreen
+
+@Composable
+fun VaconesNavGraph(auth: AuthViewModel) {
+    val navController = rememberNavController()
+    val authState = auth.state.value
+    val entry by navController.currentBackStackEntryAsState()
+    val selectedRoute = entry?.destination?.route
+
+    LaunchedEffect(authState.checkingSession, authState.user?.id) {
+        if (!authState.checkingSession) {
+            navController.navigate(if (authState.user == null) Screen.Login.route else Screen.Home.route) {
+                popUpTo(navController.graph.id) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = {
+        if (authState.user != null && Screen.tabs.any { it.route == selectedRoute }) {
+            VaconesBottomBar(selectedRoute) { screen ->
+                navController.navigate(screen.route) {
+                    popUpTo(Screen.Home.route) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        }
+    }) { padding ->
+        NavHost(navController, Screen.Gate.route, Modifier.fillMaxSize().padding(padding)) {
+            composable(Screen.Gate.route) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Forest)
+                }
+            }
+            composable(Screen.Login.route) { LoginScreen(authState, auth::login) }
+            composable(Screen.Home.route) {
+                TabPlaceholderScreen("Inicio", "Resumen del rancho")
+            }
+            composable(Screen.Cows.route) {
+                TabPlaceholderScreen("Mi Ganado", "Seguimiento de las vacas")
+            }
+            composable(Screen.Analyze.route) {
+                TabPlaceholderScreen("Analizar", "Captura y predicción BCS")
+            }
+            composable(Screen.History.route) {
+                TabPlaceholderScreen("Historial", "Análisis anteriores")
+            }
+            composable(Screen.Settings.route) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Button(onClick = auth::logout) { Text("Cerrar sesión") }
+                }
+            }
+            composable(Screen.Profile.route) {
+                TabPlaceholderScreen("Perfil", "Datos de la cuenta")
+            }
+        }
+    }
+}
