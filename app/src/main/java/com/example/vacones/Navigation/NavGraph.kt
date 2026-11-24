@@ -1,5 +1,6 @@
 package com.example.vacones.Navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,12 +26,15 @@ import com.example.vacones.Navigation.components.VaconesBottomBar
 import com.example.vacones.presentation.viewmodel.AuthViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
 import com.example.vacones.presentation.viewmodel.HistoryViewModel
+import com.example.vacones.presentation.viewmodel.ProfileViewModel
 import com.example.vacones.presentation.viewmodel.CowsViewModel
 import com.example.vacones.presentation.viewmodel.AnalysisViewModel
 import com.example.vacones.ui.theme.Forest
+import com.example.vacones.ui.theme.Page
 import com.example.vacones.views.login.LoginScreen
 import com.example.vacones.views.home.HomeScreen
 import com.example.vacones.views.history.HistoryScreen
+import com.example.vacones.views.profile.ProfileScreen
 import com.example.vacones.views.cows.CowsScreen
 import com.example.vacones.views.analysis.AnalysisScreen
 import com.example.vacones.views.tabs.TabPlaceholderScreen
@@ -57,17 +61,30 @@ fun VaconesNavGraph(auth: AuthViewModel) {
         }
     }
 
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = {
-        if (authState.user != null && Screen.tabs.any { it.route == selectedRoute }) {
-            VaconesBottomBar(selectedRoute) { screen ->
-                navController.navigate(screen.route) {
-                    popUpTo(Screen.Home.route) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+    Scaffold(
+        modifier = Modifier.fillMaxSize().background(Page),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (authState.user != null && (Screen.tabs.any { it.route == selectedRoute } || selectedRoute == Screen.Profile.route)) {
+                VaconesBottomBar(
+                    selectedRoute = selectedRoute,
+                    onSelect = { screen ->
+                        if (screen.route != selectedRoute) {
+                            if (selectedRoute == Screen.Profile.route && screen == Screen.Home) {
+                                returnToHome()
+                            } else {
+                                navController.navigate(screen.route) {
+                                    popUpTo(Screen.Home.route) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
+                    }
+                )
             }
         }
-    }) { padding ->
+    ) { padding ->
         NavHost(navController, Screen.Gate.route, Modifier.fillMaxSize().padding(padding)) {
             composable(Screen.Gate.route) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -153,7 +170,15 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                 }
             }
             composable(Screen.Profile.route) {
-                TabPlaceholderScreen("Perfil", "Datos de la cuenta")
+                val profile: ProfileViewModel = viewModel()
+                ProfileScreen(
+                    state = profile.state.value,
+                    onRefresh = profile::refresh,
+                    onHome = returnToHome,
+                    onBeginEdit = profile::clearSaveStatus,
+                    onSave = { name, email -> profile.save(name, email, auth::updateUser) },
+                    onLogout = auth::logout
+                )
             }
         }
     }
