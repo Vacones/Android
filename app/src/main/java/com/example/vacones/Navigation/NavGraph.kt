@@ -21,9 +21,11 @@ import androidx.navigation.compose.rememberNavController
 import com.example.vacones.Navigation.components.VaconesBottomBar
 import com.example.vacones.presentation.viewmodel.AuthViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
+import com.example.vacones.presentation.viewmodel.CowsViewModel
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.views.login.LoginScreen
 import com.example.vacones.views.home.HomeScreen
+import com.example.vacones.views.cows.CowsScreen
 import com.example.vacones.views.tabs.TabPlaceholderScreen
 
 @Composable
@@ -32,6 +34,11 @@ fun VaconesNavGraph(auth: AuthViewModel) {
     val authState = auth.state.value
     val entry by navController.currentBackStackEntryAsState()
     val selectedRoute = entry?.destination?.route
+    val returnToHome = {
+        if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+            navController.navigate(Screen.Home.route) { launchSingleTop = true }
+        }
+    }
 
     LaunchedEffect(authState.checkingSession, authState.user?.id) {
         if (!authState.checkingSession) {
@@ -72,7 +79,24 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                 )
             }
             composable(Screen.Cows.route) {
-                TabPlaceholderScreen("Mi Ganado", "Seguimiento de las vacas")
+                val cows: CowsViewModel = viewModel()
+                CowsScreen(
+                    state = cows.state.value,
+                    onHome = returnToHome,
+                    onRefresh = cows::refresh,
+                    onSelectRanch = cows::selectRanch,
+                    onQuery = cows::setQuery,
+                    onFilter = cows::setFilter,
+                    onSelectCorral = cows::selectCorral,
+                    onSort = cows::setSort,
+                    onShowMore = cows::showMore,
+                    onSelectCow = cows::selectCow,
+                    onCloseCow = cows::closeCow,
+                    onCreateCow = cows::createCow,
+                    onUpdateCow = cows::updateCow,
+                    onClearCowFormError = cows::clearCowFormError,
+                    onScanCow = { _, _ -> navController.navigate(Screen.Analyze.route) }
+                )
             }
             composable(Screen.Analyze.route) {
                 TabPlaceholderScreen("Analizar", "Captura y predicción BCS")
