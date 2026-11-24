@@ -11,6 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,15 +25,18 @@ import com.example.vacones.Navigation.components.VaconesBottomBar
 import com.example.vacones.presentation.viewmodel.AuthViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
 import com.example.vacones.presentation.viewmodel.CowsViewModel
+import com.example.vacones.presentation.viewmodel.AnalysisViewModel
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.views.login.LoginScreen
 import com.example.vacones.views.home.HomeScreen
 import com.example.vacones.views.cows.CowsScreen
+import com.example.vacones.views.analysis.AnalysisScreen
 import com.example.vacones.views.tabs.TabPlaceholderScreen
 
 @Composable
 fun VaconesNavGraph(auth: AuthViewModel) {
     val navController = rememberNavController()
+    var pendingScanCow by remember { mutableStateOf<Pair<String, String>?>(null) }
     val authState = auth.state.value
     val entry by navController.currentBackStackEntryAsState()
     val selectedRoute = entry?.destination?.route
@@ -95,11 +101,38 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onCreateCow = cows::createCow,
                     onUpdateCow = cows::updateCow,
                     onClearCowFormError = cows::clearCowFormError,
-                    onScanCow = { _, _ -> navController.navigate(Screen.Analyze.route) }
+                    onScanCow = { ranchId, cowId ->
+                        pendingScanCow = ranchId to cowId
+                        navController.navigate(Screen.Analyze.route) { launchSingleTop = true }
+                    }
                 )
             }
             composable(Screen.Analyze.route) {
-                TabPlaceholderScreen("Analizar", "Captura y predicción BCS")
+                val analysis: AnalysisViewModel = viewModel()
+                LaunchedEffect(pendingScanCow) {
+                    pendingScanCow?.let { (ranchId, cowId) ->
+                        analysis.prepareForCow(ranchId, cowId)
+                        pendingScanCow = null
+                    }
+                }
+                AnalysisScreen(
+                    state = analysis.state.value,
+                    onHome = returnToHome,
+                    onRefresh = analysis::refresh,
+                    onSelectRanch = analysis::selectRanch,
+                    onSelectCow = analysis::selectCow,
+                    onCreateCow = analysis::createCow,
+                    onClearCowFormError = analysis::clearCowFormError,
+                    onSourceChange = analysis::selectSource,
+                    newCameraFile = analysis::newCameraFile,
+                    onCaptured = analysis::addCameraPhoto,
+                    onGallerySelected = analysis::addGalleryPhotos,
+                    onRemovePhoto = analysis::removePhoto,
+                    onError = analysis::showError,
+                    onPredict = analysis::predict,
+                    onSave = analysis::save,
+                    onNewAnalysis = analysis::newAnalysis
+                )
             }
             composable(Screen.History.route) {
                 TabPlaceholderScreen("Historial", "Análisis anteriores")
