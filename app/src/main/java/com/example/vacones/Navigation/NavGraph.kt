@@ -24,11 +24,13 @@ import androidx.navigation.compose.rememberNavController
 import com.example.vacones.Navigation.components.VaconesBottomBar
 import com.example.vacones.presentation.viewmodel.AuthViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
+import com.example.vacones.presentation.viewmodel.HistoryViewModel
 import com.example.vacones.presentation.viewmodel.CowsViewModel
 import com.example.vacones.presentation.viewmodel.AnalysisViewModel
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.views.login.LoginScreen
 import com.example.vacones.views.home.HomeScreen
+import com.example.vacones.views.history.HistoryScreen
 import com.example.vacones.views.cows.CowsScreen
 import com.example.vacones.views.analysis.AnalysisScreen
 import com.example.vacones.views.tabs.TabPlaceholderScreen
@@ -135,7 +137,15 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                 )
             }
             composable(Screen.History.route) {
-                TabPlaceholderScreen("Historial", "Análisis anteriores")
+                val history: HistoryViewModel = viewModel()
+                HistoryScreen(
+                    state = history.state.value,
+                    onRefresh = history::refresh,
+                    onHome = returnToHome,
+                    onSelectRanch = history::selectRanch,
+                    onQuery = history::setQuery,
+                    onFilter = history::setFilter
+                )
             }
             composable(Screen.Settings.route) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
