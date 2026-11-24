@@ -13,14 +13,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.vacones.Navigation.components.VaconesBottomBar
 import com.example.vacones.presentation.viewmodel.AuthViewModel
+import com.example.vacones.presentation.viewmodel.HomeViewModel
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.views.login.LoginScreen
+import com.example.vacones.views.home.HomeScreen
 import com.example.vacones.views.tabs.TabPlaceholderScreen
 
 @Composable
@@ -58,7 +61,15 @@ fun VaconesNavGraph(auth: AuthViewModel) {
             }
             composable(Screen.Login.route) { LoginScreen(authState, auth::login) }
             composable(Screen.Home.route) {
-                TabPlaceholderScreen("Inicio", "Resumen del rancho")
+                val home: HomeViewModel = viewModel()
+                HomeScreen(
+                    userName = authState.user?.fullName.orEmpty(),
+                    state = home.state.value,
+                    onRefresh = home::refresh,
+                    onSelectRanch = home::selectRanch,
+                    onOpenProfile = { navController.navigate(Screen.Profile.route) },
+                    onOpenHistory = { navController.navigate(Screen.History.route) }
+                )
             }
             composable(Screen.Cows.route) {
                 TabPlaceholderScreen("Mi Ganado", "Seguimiento de las vacas")
