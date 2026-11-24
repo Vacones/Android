@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,34 +22,36 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.vacones.Navigation.components.VaconesBottomBar
 import com.example.vacones.presentation.viewmodel.AuthViewModel
+import com.example.vacones.presentation.viewmodel.AnalysisViewModel
+import com.example.vacones.presentation.viewmodel.CowsViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
 import com.example.vacones.presentation.viewmodel.HistoryViewModel
 import com.example.vacones.presentation.viewmodel.ProfileViewModel
-import com.example.vacones.presentation.viewmodel.CowsViewModel
-import com.example.vacones.presentation.viewmodel.AnalysisViewModel
+import com.example.vacones.presentation.viewmodel.SettingsViewModel
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.ui.theme.Page
 import com.example.vacones.views.login.LoginScreen
+import com.example.vacones.views.analysis.AnalysisScreen
+import com.example.vacones.views.cows.CowsScreen
 import com.example.vacones.views.home.HomeScreen
 import com.example.vacones.views.history.HistoryScreen
 import com.example.vacones.views.profile.ProfileScreen
-import com.example.vacones.views.cows.CowsScreen
-import com.example.vacones.views.analysis.AnalysisScreen
-import com.example.vacones.views.tabs.TabPlaceholderScreen
+import com.example.vacones.views.settings.SettingsScreen
 
 @Composable
 fun VaconesNavGraph(auth: AuthViewModel) {
     val navController = rememberNavController()
     var pendingScanCow by remember { mutableStateOf<Pair<String, String>?>(null) }
     val authState = auth.state.value
-    val entry by navController.currentBackStackEntryAsState()
-    val selectedRoute = entry?.destination?.route
+    val currentRoute by navController.currentBackStackEntryAsState()
+    val selectedRoute = currentRoute?.destination?.route
     val returnToHome = {
         if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
             navController.navigate(Screen.Home.route) { launchSingleTop = true }
         }
     }
 
+    // A change in the authenticated user resets the back stack so Back cannot reopen login or private tabs.
     LaunchedEffect(authState.checkingSession, authState.user?.id) {
         if (!authState.checkingSession) {
             navController.navigate(if (authState.user == null) Screen.Login.route else Screen.Home.route) {
@@ -85,13 +85,19 @@ fun VaconesNavGraph(auth: AuthViewModel) {
             }
         }
     ) { padding ->
-        NavHost(navController, Screen.Gate.route, Modifier.fillMaxSize().padding(padding)) {
+        NavHost(
+            navController = navController,
+            startDestination = Screen.Gate.route,
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
             composable(Screen.Gate.route) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Forest)
                 }
             }
-            composable(Screen.Login.route) { LoginScreen(authState, auth::login) }
+            composable(Screen.Login.route) {
+                LoginScreen(state = authState, onLogin = auth::login)
+            }
             composable(Screen.Home.route) {
                 val home: HomeViewModel = viewModel()
                 HomeScreen(
@@ -100,7 +106,7 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onRefresh = home::refresh,
                     onSelectRanch = home::selectRanch,
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },
-                    onOpenHistory = { navController.navigate(Screen.History.route) }
+                    onOpenHistory = { navController.navigate(Screen.History.route) { launchSingleTop = true } }
                 )
             }
             composable(Screen.Cows.route) {
@@ -165,9 +171,15 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                 )
             }
             composable(Screen.Settings.route) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Button(onClick = auth::logout) { Text("Cerrar sesión") }
-                }
+                val settings: SettingsViewModel = viewModel()
+                SettingsScreen(
+                    state = settings.state.value,
+                    onHome = returnToHome,
+                    onRefresh = settings::refresh,
+                    onBeginPasswordChange = settings::clearPasswordStatus,
+                    onChangePassword = settings::changePassword,
+                    onLogout = auth::logout
+                )
             }
             composable(Screen.Profile.route) {
                 val profile: ProfileViewModel = viewModel()
