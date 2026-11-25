@@ -61,17 +61,19 @@ fun AnalysisResultContent(state: AnalysisUiState, onSave: (String) -> Unit, onNe
         imageFile?.let { BitmapFactory.decodeFile(it.absolutePath,
             BitmapFactory.Options().apply { inSampleSize = 4 }) }
     }
+    // Mismo criterio que la lista de vacas y el historial: 2.75 o menos es una vaca flaca.
+    val thin = prediction.bcs != null && (prediction.alertThin == true || prediction.bcs <= 2.75)
     val conditionLabel = when {
         prediction.bcs == null -> "No evaluable"
-        prediction.bcs < 2.5 -> "Condición baja"
-        prediction.bcs <= 3.5 -> "Condición óptima"
-        else -> "Condición elevada"
+        thin -> "Posible vaca flaca"
+        prediction.bcs >= 3.75 -> "Condición alta"
+        else -> "En rango"
     }
     val conditionColor = when {
         prediction.bcs == null -> Muted
-        prediction.bcs < 2.5 -> danger
-        prediction.bcs <= 3.5 -> Forest
-        else -> warning
+        thin -> danger
+        prediction.bcs >= 3.75 -> warning
+        else -> Forest
     }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp)) {
@@ -137,9 +139,17 @@ fun AnalysisResultContent(state: AnalysisUiState, onSave: (String) -> Unit, onNe
             }
             Text(
                 if (prediction.bcs == null) prediction.message ?: "Las fotos no permitieron calcular el BCS."
-                else "Estimación de condición corporal de esta vaca",
+                else "Valor probable entre ${String.format(Locale.US, "%.2f", prediction.bcs - 0.25)} y " +
+                    "${String.format(Locale.US, "%.2f", prediction.bcs + 0.25)}. El modelo se equivoca en promedio 0.20 puntos.",
                 color = Muted, fontSize = 11.sp
             )
+            if (thin) {
+                Spacer(Modifier.height(10.dp))
+                Text("Esta vaca podría estar flaca. Revisa su alimentación y confirma con el veterinario.",
+                    color = danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth().background(danger.copy(alpha = 0.08f), RoundedCornerShape(9.dp))
+                        .padding(10.dp))
+            }
             Spacer(Modifier.height(15.dp))
             Text("Escala de condición corporal", color = Ink, fontSize = 10.sp)
             Spacer(Modifier.height(6.dp))

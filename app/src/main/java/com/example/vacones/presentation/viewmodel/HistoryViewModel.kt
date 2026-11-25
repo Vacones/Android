@@ -1,5 +1,6 @@
 package com.example.vacones.presentation.viewmodel
 
+import com.example.vacones.data.local.AppPreferences
 import android.app.Application
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
@@ -75,8 +76,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 photoRevision = state.value.photoRevision + 1)
             try {
                 val ranches = repository.ranches()
-                val selected = state.value.selectedRanchId
-                    ?.takeIf { id -> ranches.any { it.id == id } } ?: ranches.firstOrNull()?.id
+                val selected = AppPreferences(getApplication()).pickRanch(state.value.selectedRanchId, ranches.map { it.id })
                 state.value = state.value.copy(ranches = ranches, selectedRanchId = selected)
                 val entries = selected?.let { repository.analyses(it) }.orEmpty()
                 state.value = state.value.copy(loading = false, entries = entries)
@@ -90,6 +90,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectRanch(ranchId: String) {
         if (ranchId == state.value.selectedRanchId || state.value.ranches.none { it.id == ranchId }) return
+        AppPreferences(getApplication()).selectedRanchId = ranchId
         state.value = state.value.copy(selectedRanchId = ranchId, entries = emptyList())
         refresh()
     }

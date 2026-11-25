@@ -10,7 +10,9 @@ import com.example.vacones.Domain.CowFormData
 import com.example.vacones.Domain.CorralDomain
 import com.example.vacones.Domain.PredictionDomain
 import com.example.vacones.Domain.RanchDomain
+import com.example.vacones.data.local.AppPreferences
 import com.example.vacones.data.repository.AnalysisRepository
+import com.example.vacones.data.repository.RanchRepository
 import com.example.vacones.data.repository.CowPhotoRepository
 import com.example.vacones.service.AnalysisPhotoStore
 import kotlinx.coroutines.CancellationException
@@ -48,6 +50,9 @@ data class AnalysisUiState(
     val lactationLoading: Boolean = false,
     val lactationMessage: String? = null,
     val saved: Boolean = false,
+    val creatingCorral: Boolean = false,
+    val corralError: String? = null,
+    val newCorralId: String? = null,
     val error: String? = null
 ) {
     val selectedRanch: RanchDomain? get() = ranches.firstOrNull { it.id == selectedRanchId }
@@ -64,12 +69,23 @@ data class AnalysisUiState(
 class AnalysisViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AnalysisRepository(application)
     private val photoStore = AnalysisPhotoStore(application)
+    private val ranchRepository = RanchRepository(application)
+    private val prefs = AppPreferences(application)
     private var loadJob: Job? = null
     private var pendingCowId: String? = null
     var state = mutableStateOf(AnalysisUiState())
         private set
 
+    private var shownOnce = false
+
     init { refresh() }
+
+    /** Recarga vacas y corrales al volver a la pestaña, sin tocar fotos ni un análisis en curso. */
+    fun onShown() {
+        if (!shownOnce) { shownOnce = true; return }
+        val current = state.value
+        if (!current.loading && !current.submitting && current.prediction == null && pendingCowId == null) refresh()
+    }
 
     fun refresh() {
         loadJob?.cancel()
@@ -77,8 +93,7 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
             state.value = state.value.copy(loading = true, error = null)
             try {
                 val ranches = repository.ranches()
-                val ranchId = state.value.selectedRanchId
-                    ?.takeIf { id -> ranches.any { it.id == id } } ?: ranches.firstOrNull()?.id
+                val ranchId = prefs.pickRanch(state.value.selectedRanchId, ranches.map { it.id })
                 val cows = ranchId?.let { repository.cows(it) }.orEmpty()
                 val corrals = ranchId?.let { repository.corrals(it) }.orEmpty()
                 val cowId = (pendingCowId ?: state.value.selectedCowId)
@@ -98,6 +113,7 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
 
     fun selectRanch(id: String) {
         if (state.value.submitting || id == state.value.selectedRanchId) return
+        prefs.selectedRanchId = id
         pendingCowId = null
         discardPhotos()
         state.value = state.value.copy(selectedRanchId = id, selectedCowId = null,
@@ -123,7 +139,30 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun clearCowFormError() { state.value = state.value.copy(cowFormError = null) }
+    fun clearCowFormError() {
+        state.value = state.value.copy(cowFormError = null, corralError = null, newCorralId = null)
+    }
+
+    fun createCorral(name: String) {
+        val ranchId = state.value.selectedRanchId ?: return
+        val clean = name.trim()
+        if (clean.isEmpty() || state.value.creatingCorral) return
+        viewModelScope.launch {
+            state.value = state.value.copy(creatingCorral = true, corralError = null)
+            try {
+                val corral = ranchRepository.createCorral(ranchId, clean)
+                state.value = state.value.copy(creatingCorral = false, newCorralId = corral.id,
+                    corrals = (state.value.corrals + corral).sortedBy { it.name.lowercase() })
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                state.value = state.value.copy(creatingCorral = false, corralError = when {
+                    error is HttpException && error.code() == 409 -> "Ya hay un corral con ese nombre."
+                    error is IOException -> "No hay conexión con el servidor."
+                    else -> "No se pudo crear el corral."
+                })
+            }
+        }
+    }
 
     fun createCow(data: CowFormData) {
         val ranchId = state.value.selectedRanchId ?: return

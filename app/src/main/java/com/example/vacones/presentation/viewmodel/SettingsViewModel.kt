@@ -1,5 +1,6 @@
 package com.example.vacones.presentation.viewmodel
 
+import com.example.vacones.data.local.AppPreferences
 import android.app.Application
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
@@ -32,7 +33,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             state.value = state.value.copy(loadingRanch = true, ranchError = false)
             try {
-                val ranch = homeRepository.ranches().firstOrNull()
+                val ranches = homeRepository.ranches()
+                val ranchId = AppPreferences(getApplication()).pickRanch(null, ranches.map { it.id })
+                val ranch = ranches.firstOrNull { it.id == ranchId }
                 state.value = state.value.copy(ranchName = ranch?.name,
                     loadingRanch = false)
             } catch (cancelled: CancellationException) { throw cancelled }

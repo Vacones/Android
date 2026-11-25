@@ -85,7 +85,10 @@ fun CowsScreen(
     onCreateCow: (CowFormData) -> Unit,
     onUpdateCow: (CowFormData) -> Unit,
     onClearCowFormError: () -> Unit,
-    onScanCow: (String, String) -> Unit
+    onScanCow: (String, String) -> Unit,
+    onCreateCorral: (String) -> Unit,
+    openNewCowForm: Boolean = false,
+    onNewCowFormShown: () -> Unit = {}
 ) {
     var formOpen by remember { mutableStateOf(false) }
     var editingCow by remember { mutableStateOf<CowDomain?>(null) }
@@ -100,6 +103,14 @@ fun CowsScreen(
     }
     LaunchedEffect(state.createdCowId) {
         if (state.createdCowId != null) formOpen = false
+    }
+    // Llega desde Primeros pasos en el inicio: abre el registro en cuanto el rancho está cargado.
+    LaunchedEffect(openNewCowForm, state.selectedRanchId) {
+        if (openNewCowForm && state.selectedRanchId != null) {
+            onClearCowFormError()
+            formOpen = true
+            onNewCowFormShown()
+        }
     }
     LaunchedEffect(state.updatedCowId) {
         if (state.updatedCowId != null) editingCow = null
@@ -313,10 +324,14 @@ fun CowsScreen(
         }
     }
     if (formOpen) CowFormSheet(state.corrals, state.savingCow, state.cowFormError,
-        onDismiss = { formOpen = false }, onSave = onCreateCow)
+        onDismiss = { formOpen = false }, onSave = onCreateCow,
+        onCreateCorral = onCreateCorral, creatingCorral = state.creatingCorral,
+        corralError = state.corralError, newCorralId = state.newCorralId)
     editingCow?.let { cow ->
         CowFormSheet(state.corrals, state.savingCow, state.cowFormError,
-            initialCow = cow, onDismiss = { editingCow = null }, onSave = onUpdateCow)
+            initialCow = cow, onDismiss = { editingCow = null }, onSave = onUpdateCow,
+            onCreateCorral = onCreateCorral, creatingCorral = state.creatingCorral,
+            corralError = state.corralError, newCorralId = state.newCorralId)
     }
 }
 

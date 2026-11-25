@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.vacones.Domain.DashboardDomain
 import com.example.vacones.Domain.HistoryEntryDomain
 import com.example.vacones.Domain.RanchDomain
+import com.example.vacones.data.local.AppPreferences
 import com.example.vacones.data.repository.HistoryRepository
+import com.example.vacones.data.repository.RanchRepository
 import com.example.vacones.data.repository.HomeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -24,19 +26,33 @@ data class HomeUiState(
     val recentLoading: Boolean = false,
     val recentError: String? = null,
     val photoRevision: Int = 0,
-    val error: String? = null
+    val error: String? = null,
+    val savingCorral: Boolean = false,
+    val corralError: String? = null,
+    val corralCreated: Int = 0
 ) {
     val selectedRanch: RanchDomain? get() = ranches.firstOrNull { it.id == selectedRanchId }
+    val canEdit: Boolean get() = selectedRanch?.role in setOf("owner", "manager", "worker")
 }
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = HomeRepository(application)
     private val historyRepository = HistoryRepository(application)
+    private val ranchRepository = RanchRepository(application)
+    private val prefs = AppPreferences(application)
     private var loadJob: Job? = null
     var state = mutableStateOf(HomeUiState())
         private set
 
+    private var shownOnce = false
+
     init { refresh() }
+
+    /** Al volver al inicio desde otra pestaña se recargan los conteos de Primeros pasos. */
+    fun onShown() {
+        if (!shownOnce) { shownOnce = true; return }
+        if (!state.value.loading) refresh()
+    }
 
     fun refresh() {
         loadJob?.cancel()
@@ -46,8 +62,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 photoRevision = state.value.photoRevision + 1)
             try {
                 val ranches = repository.ranches()
-                val selected = state.value.selectedRanchId
-                    ?.takeIf { id -> ranches.any { it.id == id } } ?: ranches.firstOrNull()?.id
+                val selected = prefs.pickRanch(state.value.selectedRanchId, ranches.map { it.id })
                 state.value = state.value.copy(
                     ranches = ranches,
                     selectedRanchId = selected,
@@ -64,6 +79,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectRanch(ranchId: String) {
         if (ranchId == state.value.selectedRanchId || state.value.ranches.none { it.id == ranchId }) return
+        prefs.selectedRanchId = ranchId
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             state.value = state.value.copy(
@@ -82,6 +98,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancelled
             } catch (error: Exception) {
                 state.value = state.value.copy(loading = false, error = error.messageForHome())
+            }
+        }
+    }
+
+    fun clearCorralError() { state.value = state.value.copy(corralError = null) }
+
+    fun createCorral(name: String) {
+        val ranchId = state.value.selectedRanchId ?: return
+        val clean = name.trim()
+        if (clean.isEmpty() || state.value.savingCorral) return
+        viewModelScope.launch {
+            state.value = state.value.copy(savingCorral = true, corralError = null)
+            try {
+                ranchRepository.createCorral(ranchId, clean)
+                val dashboard = repository.dashboard(ranchId)
+                state.value = state.value.copy(savingCorral = false, dashboard = dashboard,
+                    corralCreated = state.value.corralCreated + 1)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                state.value = state.value.copy(savingCorral = false, corralError = when {
+                    error is HttpException && error.code() == 409 -> "Ya hay un corral con ese nombre."
+                    error is IOException -> "No hay conexión con el servidor."
+                    else -> "No se pudo crear el corral."
+                })
             }
         }
     }
