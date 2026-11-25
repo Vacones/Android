@@ -26,6 +26,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +46,9 @@ import com.example.vacones.views.home.components.HomeHeader
 import com.example.vacones.views.home.components.MetricCard
 import com.example.vacones.views.home.components.RecentActivityCard
 import com.example.vacones.views.home.components.WelcomeCard
+import com.example.vacones.views.home.components.FirstStepsCard
+import com.example.vacones.views.home.components.needsFirstSteps
+import com.example.vacones.views.shared.components.CreateCorralDialog
 import java.util.Locale
 
 @Composable
@@ -50,8 +58,17 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onSelectRanch: (String) -> Unit,
     onOpenProfile: () -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    onSetupRanch: () -> Unit,
+    onCreateCorral: (String) -> Unit,
+    onClearCorralError: () -> Unit,
+    onRegisterCow: () -> Unit,
+    onAnalyze: () -> Unit
 ) {
+    var corralOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(state.corralCreated) { corralOpen = false }
+    if (corralOpen) CreateCorralDialog(state.savingCorral, state.corralError,
+        onDismiss = { corralOpen = false }, onCreate = onCreateCorral)
     val firstName = userName.trim().substringBefore(' ').ifBlank { "bienvenido" }
     Column(
         modifier = Modifier.fillMaxSize().background(Page).statusBarsPadding()
@@ -78,11 +95,18 @@ fun HomeScreen(
             }
             state.selectedRanch == null -> {
                 Text("No tienes un rancho asignado todavía.", color = Ink, modifier = Modifier.padding(vertical = 16.dp))
+                Button(onClick = onSetupRanch) { Text("Crear o unirme a un rancho") }
             }
             state.dashboard != null -> {
                 val dashboard = state.dashboard
                 WelcomeCard(firstName, dashboard.completedAnalyses)
                 Spacer(Modifier.height(12.dp))
+                if (dashboard.needsFirstSteps()) {
+                    FirstStepsCard(dashboard, state.canEdit,
+                        onCreateCorral = { onClearCorralError(); corralOpen = true },
+                        onRegisterCow = onRegisterCow, onAnalyze = onAnalyze)
+                    Spacer(Modifier.height(12.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MetricCard(
                         "Total ganado", dashboard.activeCows.toString(),

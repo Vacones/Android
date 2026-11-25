@@ -23,7 +23,9 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -61,7 +63,9 @@ fun SettingsScreen(
     onRefresh: () -> Unit,
     onBeginPasswordChange: () -> Unit,
     onChangePassword: (String, String, String) -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onOpenRanch: () -> Unit,
+    onOpenTutorial: () -> Unit
 ) {
     var passwordOpen by remember { mutableStateOf(false) }
     var guideOpen by remember { mutableStateOf(false) }
@@ -104,6 +108,9 @@ fun SettingsScreen(
                     if (state.ranchError) Text("Reintentar", color = Forest, fontSize = 10.sp,
                         modifier = Modifier.clickable(onClick = onRefresh))
                 }
+                Spacer(Modifier.height(12.dp))
+                SettingsActionRow(Icons.Outlined.Groups, "Mi rancho",
+                    "Corrales, equipo y código para invitar", onClick = onOpenRanch)
             }
 
             Spacer(Modifier.height(15.dp))
@@ -135,6 +142,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(13.dp))
                 SettingsActionRow(Icons.AutoMirrored.Outlined.HelpOutline, "Guía de captura",
                     "Paso a paso para tomar las fotos de las vacas") { guideOpen = true }
+                Spacer(Modifier.height(10.dp))
+                SettingsActionRow(Icons.Outlined.School, "Ver tutorial",
+                    "Repasa cómo funciona la app", onClick = onOpenTutorial)
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().height(43.dp)
                     .background(Color(0xFFFFF5F5), RoundedCornerShape(9.dp))
