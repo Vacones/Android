@@ -49,6 +49,7 @@ import com.example.vacones.views.analysis.components.AnalysisProgressContent
 import com.example.vacones.views.analysis.components.CameraCaptureCard
 import com.example.vacones.views.analysis.components.PhotoReviewStrip
 import com.example.vacones.views.cows.components.CowFormSheet
+import com.example.vacones.views.settings.components.CaptureGuideDialog
 import java.io.File
 import android.net.Uri
 
@@ -69,7 +70,11 @@ fun AnalysisScreen(
     onError: (String) -> Unit,
     onPredict: () -> Unit,
     onSave: (String) -> Unit,
-    onNewAnalysis: () -> Unit
+    onNewAnalysis: () -> Unit,
+    onCreateCorral: (String) -> Unit,
+    captureGuideOpen: Boolean,
+    onOpenCaptureGuide: () -> Unit,
+    onCloseCaptureGuide: () -> Unit
 ) {
     var cowMenuOpen by remember { mutableStateOf(false) }
     var ranchMenuOpen by remember { mutableStateOf(false) }
@@ -192,7 +197,7 @@ fun AnalysisScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = Forest)) {
                             Text("Analizar condición corporal")
                         }
-                        RecommendationsCard()
+                        RecommendationsCard(onOpenCaptureGuide)
                     }
                 }
             }
@@ -200,12 +205,15 @@ fun AnalysisScreen(
     }
     if (createCowOpen) {
         CowFormSheet(state.corrals, state.creatingCow, state.cowFormError,
-            onDismiss = { createCowOpen = false }, onSave = onCreateCow)
+            onDismiss = { createCowOpen = false }, onSave = onCreateCow,
+            onCreateCorral = onCreateCorral, creatingCorral = state.creatingCorral,
+            corralError = state.corralError, newCorralId = state.newCorralId)
     }
+    if (captureGuideOpen) CaptureGuideDialog(onDismiss = onCloseCaptureGuide)
 }
 
 @Composable
-private fun RecommendationsCard() {
+private fun RecommendationsCard(onOpenGuide: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)
         .background(Color.White, RoundedCornerShape(11.dp))
         .border(1.dp, Color(0xFFDDE6DF), RoundedCornerShape(11.dp)).padding(14.dp)) {
@@ -220,5 +228,7 @@ private fun RecommendationsCard() {
         Spacer(Modifier.height(5.dp))
         Text("3  Toma tres fotos nítidas de la misma vaca antes de analizar.",
             color = Ink, fontSize = 11.sp)
+        Text("Ver la guía completa", color = Forest, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 8.dp).clickable(onClick = onOpenGuide))
     }
 }

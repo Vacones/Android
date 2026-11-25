@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import com.example.vacones.Domain.CowDomain
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.ui.theme.Ink
 import com.example.vacones.ui.theme.Muted
+import com.example.vacones.views.shared.components.CreateCorralDialog
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,7 +59,11 @@ fun CowFormSheet(
     error: String?,
     initialCow: CowDomain? = null,
     onDismiss: () -> Unit,
-    onSave: (CowFormData) -> Unit
+    onSave: (CowFormData) -> Unit,
+    onCreateCorral: ((String) -> Unit)? = null,
+    creatingCorral: Boolean = false,
+    corralError: String? = null,
+    newCorralId: String? = null
 ) {
     var earTag by rememberSaveable(initialCow?.id) { mutableStateOf(initialCow?.earTag.orEmpty()) }
     var name by rememberSaveable(initialCow?.id) { mutableStateOf(initialCow?.name.orEmpty()) }
@@ -70,7 +76,17 @@ fun CowFormSheet(
     }
     var formError by remember(initialCow?.id) { mutableStateOf<String?>(null) }
     var corralMenuOpen by remember { mutableStateOf(false) }
+    var corralDialogOpen by remember { mutableStateOf(false) }
     val selectedCorral = corrals.firstOrNull { it.id == corralId }
+    // Al crear un corral desde aquí, queda elegido para esta vaca.
+    LaunchedEffect(newCorralId) {
+        if (newCorralId != null && corralDialogOpen) {
+            corralId = newCorralId
+            corralDialogOpen = false
+        }
+    }
+    if (corralDialogOpen && onCreateCorral != null) CreateCorralDialog(creatingCorral, corralError,
+        onDismiss = { corralDialogOpen = false }, onCreate = onCreateCorral)
 
     ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
@@ -159,6 +175,9 @@ fun CowFormSheet(
                                 corralId = corral.id; corralMenuOpen = false
                             })
                         }
+                        if (onCreateCorral != null) DropdownMenuItem(
+                            text = { Text("+ Crear corral nuevo", color = Forest, fontWeight = FontWeight.Bold) },
+                            onClick = { corralMenuOpen = false; corralDialogOpen = true })
                     }
                 }
                 Spacer(Modifier.height(10.dp))

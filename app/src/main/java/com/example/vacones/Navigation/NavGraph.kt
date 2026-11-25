@@ -15,19 +15,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.vacones.Navigation.components.VaconesBottomBar
+import com.example.vacones.data.local.AppPreferences
 import com.example.vacones.presentation.viewmodel.AuthViewModel
 import com.example.vacones.presentation.viewmodel.AnalysisViewModel
 import com.example.vacones.presentation.viewmodel.CowsViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
 import com.example.vacones.presentation.viewmodel.HistoryViewModel
 import com.example.vacones.presentation.viewmodel.ProfileViewModel
+import com.example.vacones.presentation.viewmodel.RanchViewModel
 import com.example.vacones.presentation.viewmodel.SettingsViewModel
+import com.example.vacones.presentation.viewmodel.SetupViewModel
 import com.example.vacones.ui.theme.Forest
 import com.example.vacones.ui.theme.Page
 import com.example.vacones.views.login.LoginScreen
@@ -36,12 +40,19 @@ import com.example.vacones.views.cows.CowsScreen
 import com.example.vacones.views.home.HomeScreen
 import com.example.vacones.views.history.HistoryScreen
 import com.example.vacones.views.profile.ProfileScreen
+import com.example.vacones.views.ranch.RanchScreen
+import com.example.vacones.views.register.RegisterScreen
 import com.example.vacones.views.settings.SettingsScreen
+import com.example.vacones.views.setup.SetupScreen
+import com.example.vacones.views.tutorial.TutorialScreen
 
 @Composable
 fun VaconesNavGraph(auth: AuthViewModel) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val prefs = remember { AppPreferences(context) }
     var pendingScanCow by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingNewCow by remember { mutableStateOf(false) }
     val authState = auth.state.value
     val currentRoute by navController.currentBackStackEntryAsState()
     val selectedRoute = currentRoute?.destination?.route
@@ -50,14 +61,34 @@ fun VaconesNavGraph(auth: AuthViewModel) {
             navController.navigate(Screen.Home.route) { launchSingleTop = true }
         }
     }
+    val openTab: (Screen) -> Unit = { screen ->
+        navController.navigate(screen.route) {
+            popUpTo(Screen.Home.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    // Limpia la pila para que Atrás no regrese a pantallas de otra sesión o de la configuración.
+    val resetTo: (Screen) -> Unit = { screen ->
+        navController.navigate(screen.route) {
+            popUpTo(navController.graph.id) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+    val goHome = {
+        resetTo(Screen.Home)
+        if (pendingScanCow != null) openTab(Screen.Analyze)
+    }
 
-    // A change in the authenticated user resets the back stack so Back cannot reopen login or private tabs.
-    LaunchedEffect(authState.checkingSession, authState.user?.id) {
-        if (!authState.checkingSession) {
-            navController.navigate(if (authState.user == null) Screen.Login.route else Screen.Home.route) {
-                popUpTo(navController.graph.id) { inclusive = false }
-                launchSingleTop = true
+    // Decide la primera pantalla: tutorial, inicio de sesión, configurar rancho o inicio.
+    LaunchedEffect(authState.checkingSession, authState.user?.id, authState.hasRanch) {
+        if (authState.checkingSession) return@LaunchedEffect
+        when {
+            authState.user == null -> if (selectedRoute != Screen.Register.route) {
+                resetTo(if (prefs.tutorialSeen) Screen.Login else Screen.Tutorial)
             }
+            authState.hasRanch == false -> resetTo(Screen.Setup)
+            authState.hasRanch == true -> goHome()
         }
     }
 
@@ -73,11 +104,7 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                             if (selectedRoute == Screen.Profile.route && screen == Screen.Home) {
                                 returnToHome()
                             } else {
-                                navController.navigate(screen.route) {
-                                    popUpTo(Screen.Home.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                openTab(screen)
                             }
                         }
                     }
@@ -95,22 +122,71 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     CircularProgressIndicator(color = Forest)
                 }
             }
+            composable(Screen.Tutorial.route) {
+                TutorialScreen(onFinish = {
+                    prefs.tutorialSeen = true
+                    if (authState.user == null) resetTo(Screen.Login) else navController.popBackStack()
+                })
+            }
             composable(Screen.Login.route) {
-                LoginScreen(state = authState, onLogin = auth::login)
+                LoginScreen(state = authState, onLogin = auth::login, onRegister = {
+                    auth.clearError()
+                    navController.navigate(Screen.Register.route) { launchSingleTop = true }
+                })
+            }
+            composable(Screen.Register.route) {
+                RegisterScreen(state = authState, onRegister = auth::register, onBackToLogin = {
+                    auth.clearError()
+                    if (!navController.popBackStack()) resetTo(Screen.Login)
+                })
+            }
+            composable(Screen.Setup.route) {
+                val setup: SetupViewModel = viewModel()
+                // Si ya tiene un rancho, la configuración se puede cancelar y al terminar se vuelve al inicio.
+                val addingAnother = authState.hasRanch == true
+                SetupScreen(
+                    state = setup.state.value,
+                    userEmail = authState.user?.email.orEmpty(),
+                    canCancel = addingAnother,
+                    onGoTo = setup::goTo,
+                    onBack = setup::back,
+                    onCreateRanch = setup::createRanch,
+                    onJoin = setup::joinRanch,
+                    onCheckInvitations = setup::checkInvitations,
+                    onCreateCorral = setup::createCorral,
+                    onCreateCow = setup::createCow,
+                    onFinish = { cowId ->
+                        val ranchId = setup.state.value.ranch?.id
+                        if (cowId != null && ranchId != null) pendingScanCow = ranchId to cowId
+                        if (addingAnother) goHome() else auth.ranchReady()
+                    },
+                    onCancel = { navController.popBackStack() },
+                    onLogout = auth::logout
+                )
             }
             composable(Screen.Home.route) {
                 val home: HomeViewModel = viewModel()
+                LaunchedEffect(Unit) { home.onShown() }
                 HomeScreen(
                     userName = authState.user?.fullName.orEmpty(),
                     state = home.state.value,
                     onRefresh = home::refresh,
                     onSelectRanch = home::selectRanch,
                     onOpenProfile = { navController.navigate(Screen.Profile.route) },
-                    onOpenHistory = { navController.navigate(Screen.History.route) { launchSingleTop = true } }
+                    onOpenHistory = { navController.navigate(Screen.History.route) { launchSingleTop = true } },
+                    onSetupRanch = { navController.navigate(Screen.Setup.route) { launchSingleTop = true } },
+                    onCreateCorral = home::createCorral,
+                    onClearCorralError = home::clearCorralError,
+                    onRegisterCow = {
+                        pendingNewCow = true
+                        openTab(Screen.Cows)
+                    },
+                    onAnalyze = { openTab(Screen.Analyze) }
                 )
             }
             composable(Screen.Cows.route) {
                 val cows: CowsViewModel = viewModel()
+                LaunchedEffect(Unit) { cows.onShown() }
                 CowsScreen(
                     state = cows.state.value,
                     onHome = returnToHome,
@@ -129,11 +205,16 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onScanCow = { ranchId, cowId ->
                         pendingScanCow = ranchId to cowId
                         navController.navigate(Screen.Analyze.route) { launchSingleTop = true }
-                    }
+                    },
+                    onCreateCorral = cows::createCorral,
+                    openNewCowForm = pendingNewCow,
+                    onNewCowFormShown = { pendingNewCow = false }
                 )
             }
             composable(Screen.Analyze.route) {
                 val analysis: AnalysisViewModel = viewModel()
+                var guideOpen by remember { mutableStateOf(!prefs.captureGuideSeen) }
+                LaunchedEffect(Unit) { analysis.onShown() }
                 LaunchedEffect(pendingScanCow) {
                     pendingScanCow?.let { (ranchId, cowId) ->
                         analysis.prepareForCow(ranchId, cowId)
@@ -156,7 +237,14 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onError = analysis::showError,
                     onPredict = analysis::predict,
                     onSave = analysis::save,
-                    onNewAnalysis = analysis::newAnalysis
+                    onNewAnalysis = analysis::newAnalysis,
+                    onCreateCorral = analysis::createCorral,
+                    captureGuideOpen = guideOpen,
+                    onOpenCaptureGuide = { guideOpen = true },
+                    onCloseCaptureGuide = {
+                        prefs.captureGuideSeen = true
+                        guideOpen = false
+                    }
                 )
             }
             composable(Screen.History.route) {
@@ -178,7 +266,24 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onRefresh = settings::refresh,
                     onBeginPasswordChange = settings::clearPasswordStatus,
                     onChangePassword = settings::changePassword,
-                    onLogout = auth::logout
+                    onLogout = auth::logout,
+                    onOpenRanch = { navController.navigate(Screen.Ranch.route) { launchSingleTop = true } },
+                    onOpenTutorial = { navController.navigate(Screen.Tutorial.route) { launchSingleTop = true } }
+                )
+            }
+            composable(Screen.Ranch.route) {
+                val ranch: RanchViewModel = viewModel()
+                RanchScreen(
+                    state = ranch.state.value,
+                    onBack = { navController.popBackStack() },
+                    onRefresh = ranch::refresh,
+                    onSelectRanch = ranch::selectRanch,
+                    onCreateCorral = ranch::createCorral,
+                    onClearCorralError = ranch::clearCorralError,
+                    onNewInviteCode = ranch::newInviteCode,
+                    onAddMember = ranch::addMember,
+                    onClearMemberError = ranch::clearMemberError,
+                    onAddRanch = { navController.navigate(Screen.Setup.route) { launchSingleTop = true } }
                 )
             }
             composable(Screen.Profile.route) {

@@ -33,7 +33,7 @@ import com.example.vacones.ui.theme.Forest
 import com.example.vacones.ui.theme.Page
 
 @Composable
-fun LoginScreen(state: AuthUiState, onLogin: (String, String, Boolean) -> Unit) {
+fun LoginScreen(state: AuthUiState, onLogin: (String, String, Boolean) -> Unit, onRegister: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var rememberSession by rememberSaveable { mutableStateOf(true) }
@@ -68,7 +68,7 @@ fun LoginScreen(state: AuthUiState, onLogin: (String, String, Boolean) -> Unit) 
                     }
                 )
                 Spacer(Modifier.height(25.dp))
-                LoginFooter()
+                LoginFooter(onRegister = onRegister)
             }
         }
     }
