@@ -8,8 +8,6 @@ import com.example.vacones.Domain.CorralDomain
 import com.example.vacones.Domain.CowDomain
 import com.example.vacones.Domain.CowFormData
 import com.example.vacones.Domain.RanchDomain
-import com.example.vacones.data.local.AppPreferences
-import com.example.vacones.data.remote.serverMessage
 import com.example.vacones.data.repository.CowsRepository
 import com.example.vacones.data.repository.RanchRepository
 import kotlinx.coroutines.CancellationException
@@ -27,22 +25,18 @@ data class SetupUiState(
     val ranch: RanchDomain? = null,
     val corral: CorralDomain? = null,
     val cow: CowDomain? = null,
-    val joined: Boolean = false,
-    /** El backend aún no acepta códigos; solo queda que el dueño agregue al usuario por correo. */
-    val codesUnavailable: Boolean = false,
-    val noInvitationYet: Boolean = false
+    val joined: Boolean = false
 )
 
 class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private val ranches = RanchRepository(application)
     private val cows = CowsRepository(application)
-    private val prefs = AppPreferences(application)
     var state = mutableStateOf(SetupUiState())
         private set
 
     fun goTo(step: SetupStep) {
         if (state.value.working) return
-        state.value = state.value.copy(step = step, error = null, noInvitationYet = false)
+        state.value = state.value.copy(step = step, error = null)
     }
 
     /** Atrás solo regresa a la elección mientras no se haya creado nada. */
@@ -64,41 +58,6 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         run({ "No se pudo crear el rancho." }) {
             val ranch = ranches.createRanch(clean)
             state.value = state.value.copy(ranch = ranch, step = SetupStep.CORRAL)
-        }
-    }
-
-    fun joinRanch(code: String) {
-        val clean = RanchRepository.normalizeInviteCode(code)
-        if (clean.length != 8) {
-            state.value = state.value.copy(error = "El código tiene 8 letras y números.")
-            return
-        }
-        run({ error ->
-            if (error is HttpException && error.code() == 404) {
-                if (error.serverMessage() == "Ruta no encontrada") {
-                    state.value = state.value.copy(codesUnavailable = true)
-                    "Tu servidor todavía no acepta códigos. Pide al dueño que te agregue con tu correo."
-                } else "Ese código no existe. Revisa que esté bien escrito o pide uno nuevo."
-            } else if (error is HttpException && error.code() == 403) {
-                "Tu acceso a ese rancho está desactivado. Habla con el dueño."
-            } else "No se pudo unir al rancho."
-        }) {
-            val ranch = ranches.join(clean)
-            state.value = state.value.copy(ranch = ranch, joined = true, step = SetupStep.DONE)
-        }
-    }
-
-    /** Para quien fue agregado por correo: revisa si ya tiene un rancho. */
-    fun checkInvitations() {
-        run({ "No se pudo revisar tus ranchos." }) {
-            val list = ranches.ranches()
-            val ranch = list.firstOrNull { it.id == prefs.selectedRanchId } ?: list.firstOrNull()
-            if (ranch == null) {
-                state.value = state.value.copy(noInvitationYet = true)
-            } else {
-                prefs.selectedRanchId = ranch.id
-                state.value = state.value.copy(ranch = ranch, joined = true, step = SetupStep.DONE)
-            }
         }
     }
 
@@ -140,7 +99,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private fun run(message: (Exception) -> String, block: suspend () -> Unit) {
         if (state.value.working) return
         viewModelScope.launch {
-            state.value = state.value.copy(working = true, error = null, noInvitationYet = false)
+            state.value = state.value.copy(working = true, error = null)
             try {
                 block()
                 state.value = state.value.copy(working = false)

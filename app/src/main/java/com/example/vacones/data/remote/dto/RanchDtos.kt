@@ -18,13 +18,7 @@ data class RanchSummaryDto(
     val role: String?
 )
 
-data class JoinRanchRequest(@SerializedName("invite_code") val inviteCode: String)
-
-data class InviteCodeDto(@SerializedName("invite_code") val inviteCode: String)
-
 data class CreateCorralRequest(val name: String)
-
-data class AddMemberRequest(val email: String, val role: String)
 
 data class MemberDto(
     val id: String,

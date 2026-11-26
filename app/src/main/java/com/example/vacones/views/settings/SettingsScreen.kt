@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.AlertDialog
@@ -65,6 +66,7 @@ fun SettingsScreen(
     onChangePassword: (String, String, String) -> Unit,
     onLogout: () -> Unit,
     onOpenRanch: () -> Unit,
+    onOpenInvitations: () -> Unit,
     onOpenTutorial: () -> Unit
 ) {
     var passwordOpen by remember { mutableStateOf(false) }
@@ -110,7 +112,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 SettingsActionRow(Icons.Outlined.Groups, "Mi rancho",
-                    "Corrales, equipo y código para invitar", onClick = onOpenRanch)
+                    "Corrales y miembros de tu equipo", onClick = onOpenRanch)
             }
 
             Spacer(Modifier.height(15.dp))
@@ -129,6 +131,18 @@ fun SettingsScreen(
                 if (state.passwordChanged) Text("Contraseña actualizada correctamente.",
                     color = Forest, fontSize = 11.sp,
                     modifier = Modifier.padding(top = 9.dp))
+            }
+
+            Spacer(Modifier.height(15.dp))
+            SettingsSectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.GroupAdd, null, tint = Forest, modifier = Modifier.size(19.dp))
+                    Text("Invitaciones", color = Ink, fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp, modifier = Modifier.padding(start = 7.dp))
+                }
+                Spacer(Modifier.height(11.dp))
+                SettingsActionRow(Icons.Outlined.GroupAdd, "Ver invitaciones",
+                    "Acepta o rechaza invitaciones; invita a tu equipo") { onOpenInvitations() }
             }
 
             Spacer(Modifier.height(15.dp))
