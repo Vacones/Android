@@ -28,6 +28,7 @@ import com.example.vacones.presentation.viewmodel.AnalysisViewModel
 import com.example.vacones.presentation.viewmodel.CowsViewModel
 import com.example.vacones.presentation.viewmodel.HomeViewModel
 import com.example.vacones.presentation.viewmodel.HistoryViewModel
+import com.example.vacones.presentation.viewmodel.InvitationViewModel
 import com.example.vacones.presentation.viewmodel.ProfileViewModel
 import com.example.vacones.presentation.viewmodel.RanchViewModel
 import com.example.vacones.presentation.viewmodel.SettingsViewModel
@@ -39,6 +40,7 @@ import com.example.vacones.views.analysis.AnalysisScreen
 import com.example.vacones.views.cows.CowsScreen
 import com.example.vacones.views.home.HomeScreen
 import com.example.vacones.views.history.HistoryScreen
+import com.example.vacones.views.invitations.InvitationsScreen
 import com.example.vacones.views.profile.ProfileScreen
 import com.example.vacones.views.ranch.RanchScreen
 import com.example.vacones.views.register.RegisterScreen
@@ -151,8 +153,7 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onGoTo = setup::goTo,
                     onBack = setup::back,
                     onCreateRanch = setup::createRanch,
-                    onJoin = setup::joinRanch,
-                    onCheckInvitations = setup::checkInvitations,
+                    onOpenInvitations = { navController.navigate(Screen.Invitations.route) { launchSingleTop = true } },
                     onCreateCorral = setup::createCorral,
                     onCreateCow = setup::createCow,
                     onFinish = { cowId ->
@@ -268,7 +269,23 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onChangePassword = settings::changePassword,
                     onLogout = auth::logout,
                     onOpenRanch = { navController.navigate(Screen.Ranch.route) { launchSingleTop = true } },
+                    onOpenInvitations = { navController.navigate(Screen.Invitations.route) { launchSingleTop = true } },
                     onOpenTutorial = { navController.navigate(Screen.Tutorial.route) { launchSingleTop = true } }
+                )
+            }
+            composable(Screen.Invitations.route) {
+                val invitations: InvitationViewModel = viewModel()
+                InvitationsScreen(
+                    state = invitations.state.value,
+                    onBack = { navController.popBackStack() },
+                    onRefresh = invitations::refresh,
+                    onSelectRanch = invitations::selectRanch,
+                    onSend = invitations::send,
+                    onAccept = { id -> invitations.accept(id) {
+                        auth.ranchReady()
+                        resetTo(Screen.Home)
+                    } },
+                    onDecline = invitations::decline
                 )
             }
             composable(Screen.Ranch.route) {
@@ -280,9 +297,7 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onSelectRanch = ranch::selectRanch,
                     onCreateCorral = ranch::createCorral,
                     onClearCorralError = ranch::clearCorralError,
-                    onNewInviteCode = ranch::newInviteCode,
-                    onAddMember = ranch::addMember,
-                    onClearMemberError = ranch::clearMemberError,
+                    onOpenInvitations = { navController.navigate(Screen.Invitations.route) { launchSingleTop = true } },
                     onAddRanch = { navController.navigate(Screen.Setup.route) { launchSingleTop = true } }
                 )
             }

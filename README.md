@@ -20,6 +20,13 @@ Puedes cambiarlo sin editar código:
 La URL local del emulador (`10.0.2.2`) apunta al backend de tu computadora.
 `local.properties`, credenciales, compilaciones y claves de firma no se publican.
 
+## Invitaciones de rancho
+
+El usuario que todavía no tiene rancho puede abrir **Unirme a un rancho → Ver mis invitaciones**.
+Quien ya tiene acceso encuentra **Ajustes → Invitaciones** para aceptar o rechazar solicitudes.
+Propietarios y encargados también pueden invitar a una cuenta registrada desde esa pantalla o desde **Mi rancho**.
+La app no envía correos ni solicita códigos; requiere el backend con la migración `004_ranch_invitations.sql`.
+
 ## Ramas
 
 `main` contiene la versión estable. Los módulos se integran mediante PR

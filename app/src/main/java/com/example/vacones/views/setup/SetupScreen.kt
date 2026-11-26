@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -73,8 +72,7 @@ fun SetupScreen(
     onGoTo: (SetupStep) -> Unit,
     onBack: () -> Boolean,
     onCreateRanch: (String) -> Unit,
-    onJoin: (String) -> Unit,
-    onCheckInvitations: () -> Unit,
+    onOpenInvitations: () -> Unit,
     onCreateCorral: (String) -> Unit,
     onCreateCow: (String, String) -> Unit,
     onFinish: (analyzeCowId: String?) -> Unit,
@@ -118,7 +116,7 @@ fun SetupScreen(
         when (state.step) {
             SetupStep.CHOOSE -> ChooseStep(canCancel, onGoTo)
             SetupStep.CREATE_RANCH -> CreateRanchStep(state, onCreateRanch)
-            SetupStep.JOIN -> JoinStep(state, userEmail, onJoin, onCheckInvitations)
+            SetupStep.JOIN -> JoinStep(userEmail, onOpenInvitations)
             SetupStep.CORRAL -> CorralStep(state, onCreateCorral) { onGoTo(SetupStep.COW) }
             SetupStep.COW -> CowStep(state, onCreateCow) { onGoTo(SetupStep.DONE) }
             SetupStep.DONE -> DoneStep(state, onFinish)
@@ -197,7 +195,7 @@ private fun ChooseStep(canCancel: Boolean, onGoTo: (SetupStep) -> Unit) {
     }
     Spacer(Modifier.height(12.dp))
     ChoiceCard(Icons.Outlined.GroupAdd, "Unirme a un rancho",
-        "Alguien de mi equipo ya lo creó y me compartió un código.") {
+        "Alguien de mi equipo puede invitarme con el correo de mi cuenta.") {
         onGoTo(SetupStep.JOIN)
     }
 }
@@ -236,39 +234,18 @@ private fun CreateRanchStep(state: SetupUiState, onCreate: (String) -> Unit) {
 }
 
 @Composable
-private fun JoinStep(state: SetupUiState, userEmail: String, onJoin: (String) -> Unit, onCheck: () -> Unit) {
-    var code by rememberSaveable { mutableStateOf("") }
+private fun JoinStep(userEmail: String, onOpenInvitations: () -> Unit) {
     StepHeader(Icons.Outlined.GroupAdd, "Únete a tu equipo",
-        "Pide el código al dueño o encargado. Lo encuentra en Ajustes, en Mi rancho.")
-    if (!state.codesUnavailable) {
-        SetupCard {
-            OutlinedTextField(code, { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(8) },
-                label = { Text("Código de 8 caracteres") }, placeholder = { Text("Ej. K7MP4QX2") },
-                singleLine = true, enabled = !state.working,
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace,
-                    fontSize = 18.sp, letterSpacing = 3.sp),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                modifier = Modifier.fillMaxWidth())
-            ErrorText(state.error)
-            Spacer(Modifier.height(14.dp))
-            PrimaryButton(if (state.working) "Revisando…" else "Unirme", !state.working && code.length == 8) {
-                onJoin(code)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-    }
+        "Pide al propietario o encargado que te invite con el correo de tu cuenta.")
     SetupCard {
-        Text("¿No tienes código?", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Tu correo", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Spacer(Modifier.height(6.dp))
-        Text("El dueño también puede agregarte desde Mi rancho con tu correo:", color = Muted, fontSize = 12.sp)
+        Text("Comparte este correo con tu equipo:", color = Muted, fontSize = 12.sp)
         Text(userEmail, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             modifier = Modifier.padding(vertical = 6.dp))
-        if (state.codesUnavailable) ErrorText(state.error)
-        if (state.noInvitationYet) Text("Todavía no te han agregado a ningún rancho.", color = Muted,
-            fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onCheck, enabled = !state.working, modifier = Modifier.fillMaxWidth()) {
-            Text("Ya me agregaron, revisar", color = Forest)
+        OutlinedButton(onClick = onOpenInvitations, modifier = Modifier.fillMaxWidth()) {
+            Text("Ver mis invitaciones", color = Forest)
         }
     }
 }
