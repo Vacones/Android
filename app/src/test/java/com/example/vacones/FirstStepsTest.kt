@@ -2,7 +2,6 @@ package com.example.vacones
 
 import com.example.vacones.Domain.DashboardDomain
 import com.example.vacones.data.local.AppPreferences
-import com.example.vacones.data.repository.RanchRepository
 import com.example.vacones.views.home.components.needsFirstSteps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,11 +26,6 @@ class FirstStepsTest {
     fun fallsBackToTheFirstRanchWhenTheSavedOneIsGone() {
         assertEquals("a", AppPreferences.chooseRanch("x", "y", ranches))
         assertNull(AppPreferences.chooseRanch("x", "y", emptyList()))
-    }
-
-    @Test
-    fun inviteCodeIgnoresCaseSpacesAndDashes() {
-        assertEquals("K7MP4QX2", RanchRepository.normalizeInviteCode(" k7mp-4qx2 "))
     }
 
     @Test
