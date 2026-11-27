@@ -238,6 +238,7 @@ fun VaconesNavGraph(auth: AuthViewModel) {
                     onError = analysis::showError,
                     onPredict = analysis::predict,
                     onSave = analysis::save,
+                    onDismissSaveConfirmation = analysis::dismissSaveConfirmation,
                     onNewAnalysis = analysis::newAnalysis,
                     onCreateCorral = analysis::createCorral,
                     captureGuideOpen = guideOpen,

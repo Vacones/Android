@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -70,6 +72,7 @@ fun AnalysisScreen(
     onError: (String) -> Unit,
     onPredict: () -> Unit,
     onSave: (String) -> Unit,
+    onDismissSaveConfirmation: () -> Unit,
     onNewAnalysis: () -> Unit,
     onCreateCorral: (String) -> Unit,
     captureGuideOpen: Boolean,
@@ -175,7 +178,7 @@ fun AnalysisScreen(
                             source = state.source,
                             photoCount = state.photos.size,
                             previewPhoto = state.photos.lastOrNull(),
-                            enabled = !state.submitting,
+                            enabled = !state.submitting && !state.processingPhoto,
                             onSourceChange = onSourceChange,
                             newCameraFile = newCameraFile,
                             onCaptured = onCaptured,
@@ -183,16 +186,16 @@ fun AnalysisScreen(
                             onCaptureError = onError
                         )
                         Spacer(Modifier.height(11.dp))
-                        PhotoReviewStrip(state.photos, !state.submitting, onRemovePhoto)
+                        PhotoReviewStrip(state.photos, !state.submitting && !state.processingPhoto, onRemovePhoto)
                         Spacer(Modifier.height(9.dp))
                         if (state.error != null) {
                             Text(state.error, color = Color(0xFFB33F3F), fontSize = 12.sp,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                         }
-                        Text(state.missingRequirement ?: "Todo listo para analizar.",
+                        Text(if (state.processingPhoto) "Preparando la foto…" else state.missingRequirement ?: "Todo listo para analizar.",
                             color = if (state.missingRequirement == null) Forest else Muted,
                             fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
-                        Button(onClick = onPredict, enabled = !state.submitting,
+                        Button(onClick = onPredict, enabled = !state.submitting && !state.processingPhoto,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Forest)) {
                             Text("Analizar condición corporal")
@@ -210,6 +213,16 @@ fun AnalysisScreen(
             corralError = state.corralError, newCorralId = state.newCorralId)
     }
     if (captureGuideOpen) CaptureGuideDialog(onDismiss = onCloseCaptureGuide)
+    if (state.showSaveConfirmation) AlertDialog(
+        onDismissRequest = onDismissSaveConfirmation,
+        icon = { Icon(Icons.Outlined.CheckCircle, null, tint = Forest) },
+        title = { Text("Análisis guardado", color = Ink, fontWeight = FontWeight.Bold) },
+        text = { Text("El resultado se guardó correctamente en la ficha de ${state.selectedCow?.displayName ?: "la vaca"}. Puedes consultarlo en Mi Ganado o en Historial.", color = Muted) },
+        confirmButton = {
+            TextButton(onClick = onDismissSaveConfirmation) { Text("Entendido", color = Forest) }
+        },
+        containerColor = Color.White
+    )
 }
 
 @Composable
