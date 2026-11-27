@@ -43,6 +43,7 @@ data class AnalysisUiState(
     val createdCowId: String? = null,
     val source: AnalysisSource = AnalysisSource.CAMERA,
     val photos: List<File> = emptyList(),
+    val processingPhoto: Boolean = false,
     val submitting: Boolean = false,
     val stage: AnalysisStage? = null,
     val prediction: PredictionDomain? = null,
@@ -50,6 +51,7 @@ data class AnalysisUiState(
     val lactationLoading: Boolean = false,
     val lactationMessage: String? = null,
     val saved: Boolean = false,
+    val showSaveConfirmation: Boolean = false,
     val creatingCorral: Boolean = false,
     val corralError: String? = null,
     val newCorralId: String? = null,
@@ -195,7 +197,7 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectSource(source: AnalysisSource) {
-        if (state.value.submitting || state.value.source == source) return
+        if (state.value.submitting || state.value.processingPhoto || state.value.source == source) return
         discardPhotos()
         state.value = state.value.copy(source = source, prediction = null, saved = false, error = null)
     }
@@ -204,12 +206,31 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
 
     fun addCameraPhoto(file: File) {
         if (state.value.source != AnalysisSource.CAMERA || state.value.photos.size >= 3 ||
-            file.length() !in 1..AnalysisPhotoStore.MAX_PHOTO_BYTES) {
+            state.value.processingPhoto || file.length() == 0L) {
             file.delete()
-            state.value = state.value.copy(error = "La captura no se guardó o supera 15 MB. Intenta de nuevo.")
+            state.value = state.value.copy(error = "La captura no se guardó. Intenta de nuevo.")
             return
         }
-        state.value = state.value.copy(photos = state.value.photos + file, error = null)
+        state.value = state.value.copy(processingPhoto = true, error = null)
+        viewModelScope.launch {
+            try {
+                val upright = withContext(Dispatchers.IO) { photoStore.normalizeCameraPhoto(file) }
+                if (state.value.source != AnalysisSource.CAMERA || state.value.photos.size >= 3) {
+                    upright.delete()
+                    state.value = state.value.copy(processingPhoto = false)
+                } else {
+                    state.value = state.value.copy(photos = state.value.photos + upright,
+                        processingPhoto = false, error = null)
+                }
+            } catch (cancelled: CancellationException) {
+                file.delete()
+                throw cancelled
+            } catch (_: Exception) {
+                file.delete()
+                state.value = state.value.copy(processingPhoto = false,
+                    error = "No se pudo preparar la foto. Intenta capturarla de nuevo.")
+            }
+        }
     }
 
     fun addGalleryPhotos(uris: List<Uri>) {
@@ -243,7 +264,7 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun removePhoto(index: Int) {
-        if (state.value.submitting || index !in state.value.photos.indices) return
+        if (state.value.submitting || state.value.processingPhoto || index !in state.value.photos.indices) return
         state.value.photos[index].delete()
         state.value = state.value.copy(photos = state.value.photos.filterIndexed { i, _ -> i != index })
     }
@@ -289,7 +310,8 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
             state.value = state.value.copy(submitting = true, stage = AnalysisStage.SAVING, error = null)
             try {
                 repository.confirm(ranchId, result.analysisId, notes.trim().takeIf { it.isNotEmpty() })
-                state.value = state.value.copy(submitting = false, stage = null, saved = true)
+                state.value = state.value.copy(submitting = false, stage = null, saved = true,
+                    showSaveConfirmation = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -298,10 +320,15 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun dismissSaveConfirmation() {
+        state.value = state.value.copy(showSaveConfirmation = false)
+    }
+
     fun newAnalysis() {
         if (state.value.submitting) return
         discardPhotos()
-        state.value = state.value.copy(prediction = null, saved = false, error = null,
+        state.value = state.value.copy(prediction = null, saved = false,
+            showSaveConfirmation = false, error = null,
             lactationDays = null, lactationLoading = false, lactationMessage = null)
         refresh()
     }

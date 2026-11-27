@@ -9,6 +9,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import android.view.Surface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -62,6 +64,7 @@ fun CameraCaptureCard(
     onCaptureError: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val galleryPreview = remember(previewPhoto) {
         previewPhoto?.let { BitmapFactory.decodeFile(it.absolutePath,
             BitmapFactory.Options().apply { inSampleSize = 4 }) }
@@ -164,6 +167,7 @@ fun CameraCaptureCard(
                             } else {
                                 val file = newCameraFile()
                                 takingPhoto = true
+                                imageCapture.targetRotation = view.display?.rotation ?: Surface.ROTATION_0
                                 imageCapture.takePicture(
                                     ImageCapture.OutputFileOptions.Builder(file).build(),
                                     ContextCompat.getMainExecutor(context),
